@@ -1,0 +1,31 @@
+version: '3.8'
+services:
+  email-marketing:
+    build: .
+    ports:
+      - "8004:8004"
+    env_file: .env
+    depends_on:
+      - redis
+    volumes:
+      - .:/app
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8004 --reload
+
+  celery-worker:
+    build: .
+    env_file: .env
+    depends_on:
+      - redis
+    command: celery -A core.celery_app worker --loglevel=info
+
+  celery-beat:
+    build: .
+    env_file: .env
+    depends_on:
+      - redis
+    command: celery -A core.celery_app beat --loglevel=info
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6383:6379"

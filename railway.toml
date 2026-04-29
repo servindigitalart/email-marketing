@@ -1,0 +1,19 @@
+[build]
+builder = "dockerfile"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "uvicorn api.main:app --host 0.0.0.0 --port $PORT"
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3
+
+[[services]]
+name = "email-marketing"
+
+[[services]]
+name = "email-celery-worker"
+startCommand = "celery -A core.celery_app worker --loglevel=info --concurrency=2"
+
+[[services]]
+name = "email-celery-beat"
+startCommand = "celery -A core.celery_app beat --loglevel=info"

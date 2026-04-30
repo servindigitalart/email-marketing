@@ -1,7 +1,6 @@
 import json
 import structlog
-from google import genai
-from google.genai import types as genai_types
+import google.generativeai as genai
 from pathlib import Path
 from core.config import settings
 
@@ -16,17 +15,19 @@ MEDICAL_PATTERNS = (_skills_dir / "medical_email_patterns.md").read_text()
 class ContentAgent:
     """Uses Gemini 2.0 Flash to generate email copy tailored to each clinic."""
 
-    _SYSTEM_INSTRUCTION = None  # set after skills load
-
     def __init__(self):
-        self._client = genai.Client(api_key=settings.gemini_api_key)
-        self._model = "gemini-2.0-flash"
         self._system = (
             f"You are an expert email copywriter for medical clinics. "
             f"You write persuasive, compliant, personalized emails that convert "
             f"leads into patients. Always respond with valid JSON only. "
             f"No markdown, no code fences, no preamble.\n\n"
             f"{COPYWRITING_SKILLS}\n\n{MEDICAL_PATTERNS}"
+        )
+        genai.configure(api_key=settings.gemini_api_key)
+        self._gemini = genai.GenerativeModel(
+            "gemini-2.0-flash",
+            system_instruction=self._system,
+            generation_config=genai.types.GenerationConfig(temperature=0.7),
         )
 
     async def generate_campaign_email(self, context: dict) -> dict:
@@ -170,14 +171,7 @@ No markdown, no code fences, no extra text.
 
     async def _call_gemini(self, prompt: str) -> str:
         """Call Gemini and return raw text response."""
-        response = await self._client.aio.models.generate_content(
-            model=self._model,
-            contents=prompt,
-            config=genai_types.GenerateContentConfig(
-                system_instruction=self._system,
-                temperature=0.7,
-            ),
-        )
+        response = await self._gemini.generate_content_async(prompt)
         return response.text.strip()
 
     @staticmethod

@@ -1,7 +1,6 @@
 import json
 import structlog
-from google import genai
-from google.genai import types as genai_types
+import google.generativeai as genai
 from pathlib import Path
 from core.config import settings
 
@@ -36,14 +35,18 @@ class SequenceAgent:
     """Uses Gemini 2.0 Flash to design automated email nurture sequences."""
 
     def __init__(self):
-        self._client = genai.Client(api_key=settings.gemini_api_key)
-        self._model = "gemini-2.0-flash"
         self._system = (
             f"You are an expert email sequence strategist for medical clinics. "
             f"You design automated nurture sequences that convert leads into "
             f"booked appointments. Always respond with valid JSON only. "
             f"No markdown, no code fences, no preamble.\n\n"
             f"{COPYWRITING_SKILLS}\n\n{MEDICAL_PATTERNS}"
+        )
+        genai.configure(api_key=settings.gemini_api_key)
+        self._gemini = genai.GenerativeModel(
+            "gemini-2.0-flash",
+            system_instruction=self._system,
+            generation_config=genai.types.GenerationConfig(temperature=0.7),
         )
 
     async def propose_sequence(self, context: dict) -> dict:
@@ -195,14 +198,7 @@ No markdown, no extra text.
         raise ValueError("SequenceAgent failed to return valid JSON after 2 attempts")
 
     async def _call_gemini(self, prompt: str) -> str:
-        response = await self._client.aio.models.generate_content(
-            model=self._model,
-            contents=prompt,
-            config=genai_types.GenerateContentConfig(
-                system_instruction=self._system,
-                temperature=0.7,
-            ),
-        )
+        response = await self._gemini.generate_content_async(prompt)
         return response.text.strip()
 
     @staticmethod
